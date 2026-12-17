@@ -192,21 +192,22 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
       <hr className="divider" style={{ margin: '0.5rem 1rem' }} />
 
       {team.length > 1 && (
-        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '0 1rem 0.75rem' }}>
-          {[['', 'Todos'] as [string, string], ...team].map(([id, name]) => (
-            <button
-              key={id || 'all'}
-              onClick={() => setOnlyDriver(id)}
-              style={{
-                flexShrink: 0, padding: '0.35rem 0.8rem', borderRadius: 999, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer',
-                border: `1px solid ${onlyDriver === id ? '#6366f1' : '#374151'}`,
-                background: onlyDriver === id ? '#6366f1' : 'transparent',
-                color: onlyDriver === id ? 'white' : '#9ca3af',
-              }}
-            >
-              {name}
-            </button>
-          ))}
+        <div style={{ padding: '0 1rem 0.75rem' }}>
+          <select
+            value={onlyDriver}
+            onChange={e => setOnlyDriver(e.target.value)}
+            style={{
+              width: '100%', padding: '0.6rem 0.8rem', borderRadius: 10, fontSize: '0.9rem', fontWeight: 600,
+              background: '#1f1f3a', color: 'white', border: '1px solid #4f46e5', outline: 'none',
+            }}
+          >
+            <option value="">Todos los conductores ({upcoming.length + past.length})</option>
+            {team.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name} ({[...upcoming, ...past].filter(a => a.driver_name === id).length})
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
