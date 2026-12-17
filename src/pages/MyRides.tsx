@@ -12,6 +12,7 @@ interface Assignment {
   company_commission: number | null;
   is_assignee: boolean;
   can_return: boolean;
+  change_pending: boolean;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -92,7 +93,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           <Clock size={11} /> {fmtDate(r.pickup_datetime)}
         </span>
         {waiting
-          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>Pendiente de aceptar</span>
+          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
           : <StatusBadge status={a.assignment_status} />}
       </div>
 
@@ -174,18 +175,23 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           )}
           {waiting && !a.can_respond && (
             <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
-              Esperando a que {a.driver_name || 'el conductor'} lo acepte.
+              Esperando a que {a.driver_name || 'el conductor'} {a.change_pending ? 'acepte el cambio' : 'lo acepte'}.
+            </p>
+          )}
+          {a.can_respond && a.change_pending && (
+            <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
+              Han cambiado datos de este servicio. Revísalos y acepta el cambio o rechaza el servicio.
             </p>
           )}
           {a.can_respond && (
             <div style={{ display: 'flex', gap: 8, marginTop: '0.75rem' }} onClick={e => e.stopPropagation()}>
               <button className="btn-primary" disabled={busy} onClick={() => respond(true)}
                 style={{ flex: 1, background: '#16a34a' }}>
-                Aceptar servicio
+                {a.change_pending ? 'Aceptar cambio' : 'Aceptar servicio'}
               </button>
               <button className="btn-ghost" disabled={busy} onClick={() => respond(false)}
                 style={{ flex: 1, color: '#f87171', borderColor: '#f87171' }}>
-                Rechazar
+                {a.change_pending ? 'Rechazar servicio' : 'Rechazar'}
               </button>
             </div>
           )}
@@ -231,6 +237,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         company_commission: row.company_commission ?? null,
         is_assignee: !!row.is_assignee,
         can_return: !!row.can_return,
+        change_pending: !!row.change_pending,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
