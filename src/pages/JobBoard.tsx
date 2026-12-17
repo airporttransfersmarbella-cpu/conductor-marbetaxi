@@ -54,18 +54,8 @@ export default function JobBoard({ driver }: { driver: DriverCtx }) {
       if (!data?.ok) { setAcceptError('Error: ' + (data?.error || 'desconocido')); return; }
       setDone(d => [...d, rideId]);
       setExpanded(null);
-      // Delete old conductor event (if any) then create fresh one and store event_id
-      supabase.functions.invoke('calendar-delete-event', { body: { reservation_id: rideId, driver_id: driver.driverId } })
-        .then(() => supabase.functions.invoke('calendar-create-event', { body: { reservation_id: rideId, conductor_only: true } }))
-        .then(({ data }) => {
-          if (data?.event_id) {
-            supabase.from('driver_assignments')
-              .update({ calendar_event_id: data.event_id })
-              .eq('reservation_id', rideId)
-              .eq('driver_id', driver.driverId)
-              .then(() => {});
-          }
-        });
+      // El servidor pone el servicio en el calendario de la empresa y en el de quien lo hace.
+      supabase.functions.invoke('calendar-update-event', { body: { reservation_id: rideId } });
       setTimeout(() => load(), 1500);
     } finally {
       setAccepting(null);
