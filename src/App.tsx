@@ -43,11 +43,14 @@ export default function App() {
   async function linkDriver() {
     setDriverError('');
     try {
-      // Calls SECURITY DEFINER function: finds driver by user_id, or auto-links by email
       const { data, error } = await supabase.rpc('link_my_driver_account');
       if (error) throw error;
       if (data?.error === 'driver_not_found') {
-        setDriverError('Tu cuenta de Google no está registrada como conductor. Contacta con el administrador.');
+        setDriverError(`No hay ningún conductor dado de alta con ${session!.user.email}. Pide a tu empresa que te dé de alta con este Gmail y que verifique tu teléfono por WhatsApp.`);
+        return;
+      }
+      if (data?.error === 'org_pending') {
+        setDriverError('Tu cuenta está pendiente de aprobación por GESTCAB. Podrás entrar en cuanto esté aprobada.');
         return;
       }
       if (data?.error) throw new Error(data.error);
@@ -60,17 +63,17 @@ export default function App() {
 
   if (loading) return <Spinner />;
   if (!session) return <Login />;
-  return <TwoFactorGate key={session.user.id}>{renderApp()}</TwoFactorGate>;
-
-  function renderApp() {
   if (driverError) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100dvh', padding: '2rem', gap: '1rem', textAlign: 'center' }}>
       <p style={{ color: '#f87171', maxWidth: 300 }}>{driverError}</p>
       <button className="btn-ghost" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
     </div>
   );
+  // La ficha se vincula antes de la verificación: un conductor sin empresa propia queda exento de ella.
   if (!driver) return <Spinner />;
+  return <TwoFactorGate key={session.user.id}>{renderApp(driver)}</TwoFactorGate>;
 
+  function renderApp(driver: DriverCtx) {
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       {tab === 'jobboard'     && <JobBoard driver={driver} />}
