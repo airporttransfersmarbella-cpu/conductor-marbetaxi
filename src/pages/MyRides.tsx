@@ -10,6 +10,7 @@ interface Assignment {
   driver_name: string | null;
   awaiting_acceptance: boolean;
   company_commission: number | null;
+  is_assignee: boolean;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -58,6 +59,17 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     setError('');
     const { data, error: err } = await supabase.rpc('respond_assignment', { p_assignment_id: a.id, p_accept: accept });
     if (err || !data?.ok) { setError(err?.message || data?.error || 'No se pudo responder'); setBusy(false); return; }
+    await supabase.functions.invoke('calendar-update-event', { body: { reservation_id: r.id } });
+    setBusy(false);
+    onChanged();
+  }
+
+  async function giveBack() {
+    if (!confirm('¿Seguro que quieres devolver este servicio?')) return;
+    setBusy(true);
+    setError('');
+    const { data, error: err } = await supabase.rpc('return_assignment', { p_assignment_id: a.id });
+    if (err || !data?.ok) { setError(err?.message || data?.error || 'No se pudo devolver'); setBusy(false); return; }
     await supabase.functions.invoke('calendar-update-event', { body: { reservation_id: r.id } });
     setBusy(false);
     onChanged();
@@ -176,6 +188,12 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               </button>
             </div>
           )}
+          {!waiting && a.is_assignee && a.assignment_status === 'pending' && !isPast && (
+            <button className="btn-ghost" disabled={busy} onClick={giveBack}
+              style={{ marginTop: '0.75rem', width: '100%', color: '#f87171', borderColor: '#f87171' }}>
+              Cancelar y devolver servicio
+            </button>
+          )}
           {error && <p style={{ margin: '0.5rem 0 0', color: '#f87171' }}>{error}</p>}
         </div>
       )}
@@ -210,6 +228,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         driver_name: row.driver_name ?? null,
         awaiting_acceptance: !!row.awaiting_acceptance,
         company_commission: row.company_commission ?? null,
+        is_assignee: !!row.is_assignee,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
