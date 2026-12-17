@@ -217,8 +217,8 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
   const shownUpcoming = byDriver(upcoming);
   const shownPast = byDriver(past);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const { data, error } = await supabase.rpc('get_my_rides', { p_driver_id: driver.driverId });
       if (error) { console.error('get_my_rides error:', error); return; }
@@ -258,6 +258,14 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Los servicios que asigna la oficina aparecen solos: se recarga cada 30 s y al volver a la app.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') load(true); };
+    const timer = setInterval(refresh, 30 * 1000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, [load]);
+
   return (
     <div className="safe-top safe-bottom page-content">
       <div style={{ padding: '1rem 1rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -265,7 +273,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
           <h1 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>Mis viajes</h1>
           <p style={{ color: '#6b7280', fontSize: '0.8rem', margin: '2px 0 0' }}>{shownUpcoming.length} próximos · {shownPast.length} realizados</p>
         </div>
-        <button className="btn-ghost" onClick={load} style={{ padding: '0.4rem 0.75rem' }}>
+        <button className="btn-ghost" onClick={() => load()} style={{ padding: '0.4rem 0.75rem' }}>
           <RefreshCw size={14} />
         </button>
       </div>
