@@ -13,6 +13,7 @@ interface Assignment {
   is_assignee: boolean;
   can_return: boolean;
   change_pending: boolean;
+  payment_status: string | null;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -151,8 +152,8 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           )}
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
             <span>Pago cliente:</span>
-            <strong style={{ color: r.payment_method === 'PAO' ? '#4ade80' : '#f59e0b' }}>
-              {r.payment_method === 'PAO' ? 'Pagado online' : 'Cobrar en destino'}
+            <strong style={{ color: r.payment_method === 'PAO' || a.payment_status === 'paid' ? '#4ade80' : '#f59e0b' }}>
+              {r.payment_method === 'PAO' || a.payment_status === 'paid' ? 'Pagado online: no cobrar' : 'Cobrar en destino'}
             </strong>
           </div>
           {r.price_total != null && (
@@ -238,6 +239,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         is_assignee: !!row.is_assignee,
         can_return: !!row.can_return,
         change_pending: !!row.change_pending,
+        payment_status: row.payment_status ?? null,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
