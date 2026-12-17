@@ -7,17 +7,22 @@ export default function Login() {
   const [error, setError]     = useState('');
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [installed, setInstalled] = useState(false);
+  const [iosHelp, setIosHelp] = useState(false);
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inAppBrowser = /FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(navigator.userAgent);
 
   useEffect(() => {
     const handler = (e: any) => { e.preventDefault(); setInstallPrompt(e); };
     window.addEventListener('beforeinstallprompt', handler);
     window.addEventListener('appinstalled', () => setInstalled(true));
-    if (window.matchMedia('(display-mode: standalone)').matches) setInstalled(true);
+    if (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone) setInstalled(true);
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
   async function handleInstall() {
-    if (installPrompt) {
+    if (isIos) {
+      setIosHelp(v => !v);
+    } else if (installPrompt) {
       installPrompt.prompt();
       const { outcome } = await installPrompt.userChoice;
       if (outcome === 'accepted') setInstalled(true);
@@ -101,6 +106,27 @@ export default function Login() {
             <Download size={20} />
             Instalar App
           </button>
+        )}
+
+        {!installed && iosHelp && (
+          <div style={{
+            background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)',
+            borderRadius: 12, padding: '1rem 1.1rem', color: '#e5e7eb', fontSize: '0.9rem', lineHeight: 1.5,
+          }}>
+            {inAppBrowser ? (
+              <p style={{ margin: 0 }}>
+                Estás dentro de otra app. Copia este enlace y ábrelo en <b>Safari</b>:<br />
+                <b>conductor.gestcab.com</b>
+              </p>
+            ) : (
+              <ol style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                <li>Abre esta página en <b>Safari</b>.</li>
+                <li>Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba). Si no lo ves, pulsa <b>···</b> y luego <b>Compartir</b>.</li>
+                <li>Baja hasta <b>«Añadir a pantalla de inicio»</b> (no «Añadir a marcadores»).</li>
+                <li>Pulsa <b>«Añadir»</b>. El icono «Conductor» aparecerá en tu pantalla.</li>
+              </ol>
+            )}
+          </div>
         )}
 
         {error && <p style={{ color: '#f87171', fontSize: '0.85rem', textAlign: 'center', margin: 0 }}>{error}</p>}
