@@ -258,13 +258,21 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
 
   useEffect(() => { load(); }, [load]);
 
-  // Los servicios que asigna la oficina aparecen solos: se recarga cada 30 s y al volver a la app.
+  // Los servicios que asigna la oficina aparecen al momento: la base de datos avisa de cada cambio en
+  // las asignaciones del conductor. Al volver a la app y cada 2 min se recarga por si se perdió algún aviso.
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === 'visible') load(true); };
-    const timer = setInterval(refresh, 30 * 1000);
+    const channel = supabase.channel(`rides-${driver.driverId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_assignments' }, () => load(true))
+      .subscribe();
+    const timer = setInterval(refresh, 2 * 60 * 1000);
     document.addEventListener('visibilitychange', refresh);
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
-  }, [load]);
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load, driver.driverId]);
 
   return (
     <div className="safe-top safe-bottom page-content">
