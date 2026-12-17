@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
+import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck } from 'lucide-react';
 import type { DriverCtx } from '../App';
 
 interface Assignment {
   id: string;
   assignment_status: string;
   driver_cost: number;
+  driver_name: string | null;
   reservation: {
     id: string;
     guest_name: string | null;
@@ -54,6 +55,12 @@ function RideCard({ a }: { a: Assignment }) {
         </span>
         <StatusBadge status={a.assignment_status} />
       </div>
+
+      {a.driver_name && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.5rem', fontSize: '0.82rem', color: isPast ? '#6b7280' : '#a5b4fc', fontWeight: 600 }}>
+          <UserCheck size={13} /> {a.driver_name}
+        </div>
+      )}
 
       {/* Route */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginBottom: '0.5rem' }}>
@@ -135,6 +142,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         id: row.assignment_id,
         assignment_status: row.assignment_status,
         driver_cost: row.driver_cost,
+        driver_name: row.driver_name ?? null,
         reservation: {
           id: row.reservation_id,
           guest_name: row.guest_name,
