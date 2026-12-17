@@ -8,6 +8,8 @@ interface Assignment {
   assignment_status: string;
   driver_cost: number;
   driver_name: string | null;
+  awaiting_acceptance: boolean;
+  can_respond: boolean;
   reservation: {
     id: string;
     guest_name: string | null;
@@ -41,19 +43,43 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`badge ${cls}`}>{label}</span>;
 }
 
-function RideCard({ a }: { a: Assignment }) {
+function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const r = a.reservation;
   const isPast = new Date(r.pickup_datetime) < new Date();
+  const waiting = a.awaiting_acceptance;
+
+  async function respond(accept: boolean) {
+    if (!accept && !confirm('¿Rechazar este servicio?')) return;
+    setBusy(true);
+    setError('');
+    const { data, error: err } = await supabase.rpc('respond_assignment', { p_assignment_id: a.id, p_accept: accept });
+    if (err || !data?.ok) { setError(err?.message || data?.error || 'No se pudo responder'); setBusy(false); return; }
+    await supabase.functions.invoke('calendar-update-event', { body: { reservation_id: r.id } });
+    setBusy(false);
+    onChanged();
+  }
 
   return (
-    <div className="card" style={{ borderLeft: `3px solid ${isPast ? '#374151' : '#6366f1'}` }}>
+    <div
+      className="card"
+      onClick={() => setOpen(v => !v)}
+      style={{
+        cursor: 'pointer',
+        borderLeft: `3px solid ${waiting ? '#ef4444' : isPast ? '#374151' : '#6366f1'}`,
+        ...(waiting ? { background: 'rgba(239,68,68,0.12)', borderColor: 'rgba(239,68,68,0.5)' } : {}),
+      }}
+    >
       {/* Top row */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: isPast ? '#6b7280' : '#6366f1', fontSize: '0.78rem', fontWeight: 600 }}>
           <Clock size={11} /> {fmtDate(r.pickup_datetime)}
         </span>
-        <StatusBadge status={a.assignment_status} />
+        {waiting
+          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>Pendiente de aceptar</span>
+          : <StatusBadge status={a.assignment_status} />}
       </div>
 
       {a.driver_name && (
@@ -84,14 +110,13 @@ function RideCard({ a }: { a: Assignment }) {
       {/* Expand toggle */}
       <button
         style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', color: '#6b7280', fontSize: '0.78rem', cursor: 'pointer', padding: 0, marginTop: '0.25rem' }}
-        onClick={() => setOpen(v => !v)}
       >
         {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         {open ? 'Menos detalles' : 'Ver detalles'}
       </button>
 
       {open && (
-        <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.82rem' }}>
+        <div onClick={e => e.stopPropagation()} style={{ cursor: 'default', marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.82rem' }}>
           <hr className="divider" style={{ margin: '0 0 0.5rem' }} />
           {r.guest_name && <p style={{ margin: 0 }}>👤 <strong>Pasajero:</strong> {r.guest_name}</p>}
           {r.guest_phone && (
@@ -121,6 +146,24 @@ function RideCard({ a }: { a: Assignment }) {
               <strong style={{ color: '#4ade80' }}>{a.driver_cost.toFixed(2)} €</strong>
             </div>
           )}
+          {waiting && !a.can_respond && (
+            <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
+              Esperando a que {a.driver_name || 'el conductor'} lo acepte.
+            </p>
+          )}
+          {a.can_respond && (
+            <div style={{ display: 'flex', gap: 8, marginTop: '0.75rem' }} onClick={e => e.stopPropagation()}>
+              <button className="btn-primary" disabled={busy} onClick={() => respond(true)}
+                style={{ flex: 1, background: '#16a34a' }}>
+                Aceptar servicio
+              </button>
+              <button className="btn-ghost" disabled={busy} onClick={() => respond(false)}
+                style={{ flex: 1, color: '#f87171', borderColor: '#f87171' }}>
+                Rechazar
+              </button>
+            </div>
+          )}
+          {error && <p style={{ margin: '0.5rem 0 0', color: '#f87171' }}>{error}</p>}
         </div>
       )}
     </div>
@@ -152,6 +195,8 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         assignment_status: row.assignment_status,
         driver_cost: row.driver_cost,
         driver_name: row.driver_name ?? null,
+        awaiting_acceptance: !!row.awaiting_acceptance,
+        can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
           guest_name: row.guest_name,
@@ -221,7 +266,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
               <p>No tienes viajes próximos asignados</p>
             </div>
           )}
-          {shownUpcoming.map(a => <RideCard key={a.id} a={a} />)}
+          {shownUpcoming.map(a => <RideCard key={a.id} a={a} onChanged={load} />)}
 
           {shownPast.length > 0 && (
             <button
@@ -234,7 +279,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
             </button>
           )}
 
-          {showPast && shownPast.map(a => <RideCard key={a.id} a={a} />)}
+          {showPast && shownPast.map(a => <RideCard key={a.id} a={a} onChanged={load} />)}
         </div>
       )}
     </div>
