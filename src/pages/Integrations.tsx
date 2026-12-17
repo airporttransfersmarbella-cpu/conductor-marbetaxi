@@ -75,7 +75,7 @@ export default function Integrations({ driver }: { driver: DriverCtx }) {
       for (const ride of rides) {
         if (!ride.reservation_id) continue;
         const { error } = await supabase.functions.invoke('calendar-create-event', {
-          body: { reservation_id: ride.reservation_id },
+          body: { reservation_id: ride.reservation_id, conductor_only: true },
         });
         if (!error) synced++;
       }
