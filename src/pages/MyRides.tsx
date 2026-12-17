@@ -9,6 +9,7 @@ interface Assignment {
   driver_cost: number;
   driver_name: string | null;
   awaiting_acceptance: boolean;
+  company_commission: number | null;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -140,6 +141,18 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               {r.payment_method === 'PAO' ? 'Pagado online' : 'Cobrar en destino'}
             </strong>
           </div>
+          {r.price_total != null && (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Precio del servicio:</span>
+              <strong>{Number(r.price_total).toFixed(2)} €</strong>
+            </div>
+          )}
+          {a.company_commission != null && Number(a.company_commission) !== 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Comisión empresa:</span>
+              <strong style={{ color: '#f59e0b' }}>{Number(a.company_commission).toFixed(2)} €</strong>
+            </div>
+          )}
           {a.driver_cost > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Tu importe:</span>
@@ -196,6 +209,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         driver_cost: row.driver_cost,
         driver_name: row.driver_name ?? null,
         awaiting_acceptance: !!row.awaiting_acceptance,
+        company_commission: row.company_commission ?? null,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
