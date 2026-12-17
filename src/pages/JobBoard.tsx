@@ -12,6 +12,7 @@ interface Reservation {
   vehicle_type: string;
   notes: string | null;
   extras: { name: string; price: number; quantity?: number }[] | null;
+  organization_name?: string;
 }
 
 function fmtDate(iso: string) {
@@ -117,6 +118,9 @@ export default function JobBoard({ driver }: { driver: DriverCtx }) {
                   </span>
                 </div>
 
+                {r.organization_name && (
+                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#a5b4fc', marginBottom: '0.4rem' }}>{r.organization_name}</div>
+                )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                   <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                     <MapPin size={14} color="#4ade80" style={{ marginTop: 2, flexShrink: 0 }} />
