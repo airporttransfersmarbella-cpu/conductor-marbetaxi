@@ -11,6 +11,7 @@ interface Assignment {
   awaiting_acceptance: boolean;
   company_commission: number | null;
   is_assignee: boolean;
+  can_return: boolean;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -188,7 +189,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               </button>
             </div>
           )}
-          {!waiting && a.is_assignee && a.assignment_status === 'pending' && !isPast && (
+          {!waiting && a.can_return && a.assignment_status === 'pending' && !isPast && (
             <button className="btn-ghost" disabled={busy} onClick={giveBack}
               style={{ marginTop: '0.75rem', width: '100%', color: '#f87171', borderColor: '#f87171' }}>
               Cancelar y devolver servicio
@@ -229,6 +230,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         awaiting_acceptance: !!row.awaiting_acceptance,
         company_commission: row.company_commission ?? null,
         is_assignee: !!row.is_assignee,
+        can_return: !!row.can_return,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
