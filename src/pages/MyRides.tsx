@@ -189,7 +189,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               </button>
             </div>
           )}
-          {!waiting && a.can_return && a.assignment_status === 'pending' && !isPast && (
+          {!a.can_respond && a.can_return && a.assignment_status === 'pending' && !isPast && (
             <button className="btn-ghost" disabled={busy} onClick={giveBack}
               style={{ marginTop: '0.75rem', width: '100%', color: '#f87171', borderColor: '#f87171' }}>
               Cancelar y devolver servicio
