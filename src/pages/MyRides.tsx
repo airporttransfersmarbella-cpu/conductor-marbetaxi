@@ -31,7 +31,7 @@ function fmtDate(iso: string) {
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    pending:   { label: 'Pendiente',  cls: 'badge-pending' },
+    pending:   { label: 'Asignado',   cls: 'badge-pending' },
     completed: { label: 'Completado', cls: 'badge-done' },
     invoiced:  { label: 'Facturado',  cls: 'badge-paid' },
     cancelled: { label: 'Cancelado',  cls: 'badge-done' },
@@ -152,7 +152,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
           extras: row.extras,
         },
       }));
-      setUpcoming(all.filter(a => new Date(a.reservation.pickup_datetime) >= new Date()));
+      setUpcoming(all.filter(a => new Date(a.reservation.pickup_datetime) >= new Date()).reverse());
       setPast(all.filter(a => new Date(a.reservation.pickup_datetime) < new Date()));
     } finally {
       setLoading(false);
