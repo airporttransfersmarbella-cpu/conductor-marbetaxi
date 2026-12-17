@@ -132,6 +132,15 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
   const [past, setPast]         = useState<Assignment[]>([]);
   const [loading, setLoading]   = useState(true);
   const [showPast, setShowPast] = useState(false);
+  const [onlyDriver, setOnlyDriver] = useState<string>('');
+
+  // Con conductores a su cargo (cuenta de autónomo o empresa) puede ver los viajes de cada uno. Se agrupa
+  // por nombre: el dueño tiene una ficha en su cuenta y otra como colaborador de cada empresa.
+  const team = Array.from(new Set([...upcoming, ...past].map(a => a.driver_name).filter((n): n is string => !!n)))
+    .sort((x, y) => x.localeCompare(y)).map(n => [n, n] as [string, string]);
+  const byDriver = (list: Assignment[]) => onlyDriver ? list.filter(a => a.driver_name === onlyDriver) : list;
+  const shownUpcoming = byDriver(upcoming);
+  const shownPast = byDriver(past);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,7 +183,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
       <div style={{ padding: '1rem 1rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
           <h1 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>Mis viajes</h1>
-          <p style={{ color: '#6b7280', fontSize: '0.8rem', margin: '2px 0 0' }}>{upcoming.length} próximos · {past.length} realizados</p>
+          <p style={{ color: '#6b7280', fontSize: '0.8rem', margin: '2px 0 0' }}>{shownUpcoming.length} próximos · {shownPast.length} realizados</p>
         </div>
         <button className="btn-ghost" onClick={load} style={{ padding: '0.4rem 0.75rem' }}>
           <RefreshCw size={14} />
@@ -182,30 +191,49 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
       </div>
       <hr className="divider" style={{ margin: '0.5rem 1rem' }} />
 
+      {team.length > 1 && (
+        <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '0 1rem 0.75rem' }}>
+          {[['', 'Todos'] as [string, string], ...team].map(([id, name]) => (
+            <button
+              key={id || 'all'}
+              onClick={() => setOnlyDriver(id)}
+              style={{
+                flexShrink: 0, padding: '0.35rem 0.8rem', borderRadius: 999, fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer',
+                border: `1px solid ${onlyDriver === id ? '#6366f1' : '#374151'}`,
+                background: onlyDriver === id ? '#6366f1' : 'transparent',
+                color: onlyDriver === id ? 'white' : '#9ca3af',
+              }}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading && <div className="spinner" />}
 
       {!loading && (
         <div style={{ padding: '0 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          {upcoming.length === 0 && !showPast && (
+          {shownUpcoming.length === 0 && !showPast && (
             <div className="empty-state">
               <Calendar size={40} />
               <p>No tienes viajes próximos asignados</p>
             </div>
           )}
-          {upcoming.map(a => <RideCard key={a.id} a={a} />)}
+          {shownUpcoming.map(a => <RideCard key={a.id} a={a} />)}
 
-          {past.length > 0 && (
+          {shownPast.length > 0 && (
             <button
               className="btn-ghost"
               onClick={() => setShowPast(v => !v)}
               style={{ marginTop: '0.5rem' }}
             >
               {showPast ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              {showPast ? 'Ocultar realizados' : `Ver ${past.length} viajes realizados`}
+              {showPast ? 'Ocultar realizados' : `Ver ${shownPast.length} viajes realizados`}
             </button>
           )}
 
-          {showPast && past.map(a => <RideCard key={a.id} a={a} />)}
+          {showPast && shownPast.map(a => <RideCard key={a.id} a={a} />)}
         </div>
       )}
     </div>
