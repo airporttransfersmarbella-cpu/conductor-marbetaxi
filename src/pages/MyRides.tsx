@@ -136,10 +136,10 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       {open && (
         <div onClick={e => e.stopPropagation()} style={{ cursor: 'default', marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.82rem' }}>
           <hr className="divider" style={{ margin: '0 0 0.5rem' }} />
-          {r.guest_name && <p style={{ margin: 0 }}>👤 <strong>Pasajero:</strong> {r.guest_name}</p>}
+          {r.guest_name && <p style={{ margin: 0, fontSize: '1.05rem' }}>👤 <strong>Pasajero:</strong> <strong>{r.guest_name}</strong></p>}
           {r.guest_phone && (
-            <a href={`tel:${r.guest_phone}`} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#60a5fa', textDecoration: 'none' }}>
-              <Phone size={13} /> {r.guest_phone}
+            <a href={`tel:${r.guest_phone}`} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#60a5fa', textDecoration: 'none', fontSize: '1.05rem', fontWeight: 600 }}>
+              <Phone size={16} /> {r.guest_phone}
             </a>
           )}
           {r.return_datetime && <p style={{ margin: 0 }}>↩ Vuelta: {fmtDate(r.return_datetime)}</p>}
