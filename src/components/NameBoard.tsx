@@ -23,15 +23,15 @@ export default function NameBoard({ name, onClose }: { name: string; onClose: ()
   useLayoutEffect(() => {
     const box = boxRef.current, text = textRef.current;
     if (!box || !text) return;
-    // En una sola línea: el tamaño más grande con el que el nombre entero cabe a lo ancho (y a lo alto).
+    // Se parte por palabras (nunca dentro de una): el tamaño más grande con el que cada palabra cabe a lo
+    // ancho y todas las líneas caben a lo alto.
     const cs = getComputedStyle(box);
-    const maxW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const maxH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     let lo = 8, hi = 800;
     while (hi - lo > 1) {
       const mid = Math.floor((lo + hi) / 2);
       text.style.fontSize = `${mid}px`;
-      if (text.scrollWidth <= maxW && text.scrollHeight <= maxH) lo = mid; else hi = mid;
+      if (text.scrollWidth <= text.clientWidth && text.scrollHeight <= maxH) lo = mid; else hi = mid;
     }
     setSize(lo);
   }, [name, screen]);
@@ -44,7 +44,7 @@ export default function NameBoard({ name, onClose }: { name: string; onClose: ()
     >
       <div
         ref={textRef}
-        style={{ color: '#fff', fontWeight: 900, fontSize: size, lineHeight: 1.05, textAlign: 'center', textTransform: 'uppercase', whiteSpace: 'nowrap', fontFamily: 'Arial Black, Arial, sans-serif' }}
+        style={{ color: '#fff', fontWeight: 900, fontSize: size, lineHeight: 1.05, textAlign: 'center', textTransform: 'uppercase', whiteSpace: 'normal', overflowWrap: 'normal', wordBreak: 'keep-all', width: '100%', fontFamily: 'Arial Black, Arial, sans-serif' }}
       >
         {name}
       </div>
