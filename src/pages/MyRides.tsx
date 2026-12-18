@@ -16,6 +16,7 @@ interface Assignment {
   change_pending: boolean;
   payment_status: string | null;
   company_name: string | null;
+  welcome_sign_name: string | null;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -155,7 +156,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               </button>
             </div>
           )}
-          {board && r.guest_name && <NameBoard name={r.guest_name} onClose={() => setBoard(false)} />}
+          {board && r.guest_name && <NameBoard name={a.welcome_sign_name?.trim() || r.guest_name} onClose={() => setBoard(false)} />}
           {r.guest_phone && (
             <div>
               <button type="button" onClick={() => setPhoneMenu(v => !v)}
@@ -282,6 +283,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         change_pending: !!row.change_pending,
         payment_status: row.payment_status ?? null,
         company_name: row.company_name ?? null,
+        welcome_sign_name: row.welcome_sign_name ?? null,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
