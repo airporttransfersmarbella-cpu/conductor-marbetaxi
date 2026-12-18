@@ -14,6 +14,7 @@ interface Assignment {
   can_return: boolean;
   change_pending: boolean;
   payment_status: string | null;
+  company_name: string | null;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -150,12 +151,17 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               ))}
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
-            <span>Pago cliente:</span>
-            <strong style={{ color: r.payment_method === 'PAO' || a.payment_status === 'paid' ? '#4ade80' : '#f59e0b' }}>
-              {r.payment_method === 'PAO' || a.payment_status === 'paid' ? 'Pagado online: no cobrar' : 'Cobrar en destino'}
-            </strong>
-          </div>
+          {r.payment_method === 'PAO' || a.payment_status === 'paid' ? (
+            <div style={{ marginTop: '0.25rem', padding: '0.6rem 0.75rem', borderRadius: 8, background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', color: '#f87171', fontWeight: 700 }}>
+              <div>💶 {(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
+              <div>⚠️ ATENCIÓN — {r.payment_method === 'PAO' ? 'PAO' : 'PAGADO POR LINK'}: NO COBRAR AL CLIENTE, PAGA {(a.company_name || 'LA EMPRESA').toUpperCase()} ⚠️</div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
+              <span>Pago cliente:</span>
+              <strong style={{ color: '#f59e0b' }}>Cobrar en destino</strong>
+            </div>
+          )}
           {r.price_total != null && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Precio del servicio:</span>
@@ -240,6 +246,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         can_return: !!row.can_return,
         change_pending: !!row.change_pending,
         payment_status: row.payment_status ?? null,
+        company_name: row.company_name ?? null,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
