@@ -56,6 +56,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const r = a.reservation;
   const isPast = new Date(r.pickup_datetime) < new Date();
   const waiting = a.awaiting_acceptance;
+  const paid = r.payment_method === 'PAO' || a.payment_status === 'paid';
 
   async function respond(accept: boolean) {
     if (!accept && !confirm('¿Rechazar este servicio?')) return;
@@ -151,10 +152,10 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               ))}
             </div>
           )}
-          {r.payment_method === 'PAO' || a.payment_status === 'paid' ? (
+          {paid ? (
             <div style={{ marginTop: '0.25rem', padding: '0.6rem 0.75rem', borderRadius: 8, background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', color: '#f87171', fontWeight: 700 }}>
               <div>⚠️ NO COBRAR AL CLIENTE, YA ESTÁ PAGADO ⚠️</div>
-              <div style={{ fontSize: '1.1rem' }}>{(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
+              <div style={{ fontSize: '1.1rem' }}>Tu importe: {(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
             </div>
           ) : (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
@@ -162,19 +163,19 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               <strong style={{ color: '#f59e0b' }}>Cobrar en destino</strong>
             </div>
           )}
-          {r.price_total != null && (
+          {!paid && r.price_total != null && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Precio del servicio:</span>
               <strong>{Number(r.price_total).toFixed(2)} €</strong>
             </div>
           )}
-          {a.company_commission != null && Number(a.company_commission) !== 0 && (
+          {!paid && a.company_commission != null && Number(a.company_commission) !== 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Comisión empresa:</span>
               <strong style={{ color: '#f59e0b' }}>{Number(a.company_commission).toFixed(2)} €</strong>
             </div>
           )}
-          {a.driver_cost > 0 && (
+          {!paid && a.driver_cost > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Tu importe:</span>
               <strong style={{ color: '#4ade80' }}>{a.driver_cost.toFixed(2)} €</strong>
