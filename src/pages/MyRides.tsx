@@ -51,11 +51,9 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`badge ${cls}`}>{label}</span>;
 }
 
-// wa.me necesita el número internacional sin + ni espacios; los de 9 cifras sin prefijo son españoles.
+// wa.me quiere solo cifras; el número se usa tal cual, sin añadir prefijo.
 function whatsappUrl(phone: string) {
-  let d = phone.replace(/\D/g, '').replace(/^00/, '');
-  if (d.length === 9) d = '34' + d;
-  return `https://wa.me/${d}`;
+  return `https://wa.me/${phone.replace(/\D/g, '').replace(/^00/, '')}`;
 }
 
 function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
