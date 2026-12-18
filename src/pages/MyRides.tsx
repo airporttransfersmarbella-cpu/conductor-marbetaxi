@@ -153,8 +153,8 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           )}
           {r.payment_method === 'PAO' || a.payment_status === 'paid' ? (
             <div style={{ marginTop: '0.25rem', padding: '0.6rem 0.75rem', borderRadius: 8, background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', color: '#f87171', fontWeight: 700 }}>
-              <div>💶 {(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
-              <div>⚠️ ATENCIÓN — {r.payment_method === 'PAO' ? 'PAO' : 'PAGADO POR LINK'}: NO COBRAR AL CLIENTE, PAGA {(a.company_name || 'LA EMPRESA').toUpperCase()} ⚠️</div>
+              <div>⚠️ NO COBRAR AL CLIENTE, YA ESTÁ PAGADO ⚠️</div>
+              <div style={{ fontSize: '1.1rem' }}>{(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
             </div>
           ) : (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
