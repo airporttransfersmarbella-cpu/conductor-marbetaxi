@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck } from 'lucide-react';
+import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck, Presentation, MessageCircle } from 'lucide-react';
+import NameBoard from '../components/NameBoard';
 import type { DriverCtx } from '../App';
 
 interface Assignment {
@@ -49,8 +50,17 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`badge ${cls}`}>{label}</span>;
 }
 
+// wa.me necesita el número internacional sin + ni espacios; los de 9 cifras sin prefijo son españoles.
+function whatsappUrl(phone: string) {
+  let d = phone.replace(/\D/g, '').replace(/^00/, '');
+  if (d.length === 9) d = '34' + d;
+  return `https://wa.me/${d}`;
+}
+
 function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
+  const [board, setBoard] = useState(false);
+  const [phoneMenu, setPhoneMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const r = a.reservation;
@@ -136,11 +146,35 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       {open && (
         <div onClick={e => e.stopPropagation()} style={{ cursor: 'default', marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem', fontSize: '0.82rem' }}>
           <hr className="divider" style={{ margin: '0 0 0.5rem' }} />
-          {r.guest_name && <p style={{ margin: 0, fontSize: '1.05rem' }}>👤 <strong>Pasajero:</strong> <strong>{r.guest_name}</strong></p>}
+          {r.guest_name && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '1.05rem' }}>
+              <span>👤 <strong>Pasajero:</strong> <strong>{r.guest_name}</strong></span>
+              <button type="button" title="Cartel con el nombre" onClick={() => setBoard(true)}
+                style={{ display: 'flex', alignItems: 'center', padding: '0.3rem 0.5rem', borderRadius: 8, border: '1px solid #4f46e5', background: '#1f1f3a', color: '#a5b4fc', cursor: 'pointer' }}>
+                <Presentation size={18} />
+              </button>
+            </div>
+          )}
+          {board && r.guest_name && <NameBoard name={r.guest_name} onClose={() => setBoard(false)} />}
           {r.guest_phone && (
-            <a href={`tel:${r.guest_phone}`} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#60a5fa', textDecoration: 'none', fontSize: '1.05rem', fontWeight: 600 }}>
-              <Phone size={16} /> {r.guest_phone}
-            </a>
+            <div>
+              <button type="button" onClick={() => setPhoneMenu(v => !v)}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#60a5fa', background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: '1.05rem', fontWeight: 600 }}>
+                <Phone size={16} /> {r.guest_phone}
+              </button>
+              {phoneMenu && (
+                <div style={{ display: 'flex', gap: 8, marginTop: '0.5rem' }}>
+                  <a href={`tel:${r.guest_phone}`} onClick={() => setPhoneMenu(false)}
+                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.6rem', borderRadius: 10, background: '#2563eb', color: 'white', textDecoration: 'none', fontWeight: 700 }}>
+                    <Phone size={16} /> Llamar
+                  </a>
+                  <a href={whatsappUrl(r.guest_phone)} target="_blank" rel="noopener noreferrer" onClick={() => setPhoneMenu(false)}
+                    style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.6rem', borderRadius: 10, background: '#16a34a', color: 'white', textDecoration: 'none', fontWeight: 700 }}>
+                    <MessageCircle size={16} /> WhatsApp
+                  </a>
+                </div>
+              )}
+            </div>
           )}
           {r.return_datetime && <p style={{ margin: 0 }}>↩ Vuelta: {fmtDate(r.return_datetime)}</p>}
           {r.notes && <p style={{ margin: 0, color: '#9ca3af', fontStyle: 'italic' }}>📝 {r.notes}</p>}
