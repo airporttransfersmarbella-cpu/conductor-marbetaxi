@@ -17,6 +17,7 @@ interface Assignment {
   payment_status: string | null;
   company_name: string | null;
   welcome_sign_name: string | null;
+  cancel_notice: boolean;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -64,7 +65,8 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const [error, setError] = useState('');
   const r = a.reservation;
   const isPast = new Date(r.pickup_datetime) < new Date();
-  const waiting = a.awaiting_acceptance;
+  const cancelled = a.cancel_notice;
+  const waiting = a.awaiting_acceptance || cancelled;
   const paid = r.payment_method === 'PAO' || a.payment_status === 'paid';
 
   async function respond(accept: boolean) {
@@ -73,6 +75,16 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
     setError('');
     const { data, error: err } = await supabase.rpc('respond_assignment', { p_assignment_id: a.id, p_accept: accept });
     if (err || !data?.ok) { setError(err?.message || data?.error || 'No se pudo responder'); setBusy(false); return; }
+    await supabase.functions.invoke('calendar-update-event', { body: { reservation_id: r.id } });
+    setBusy(false);
+    onChanged();
+  }
+
+  async function ackCancel() {
+    setBusy(true);
+    setError('');
+    const { data, error: err } = await supabase.rpc('ack_cancellation', { p_assignment_id: a.id });
+    if (err || !data?.ok) { setError(err?.message || data?.error || 'No se pudo confirmar'); setBusy(false); return; }
     await supabase.functions.invoke('calendar-update-event', { body: { reservation_id: r.id } });
     setBusy(false);
     onChanged();
@@ -105,7 +117,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           <Clock size={11} /> {fmtDate(r.pickup_datetime)}
         </span>
         {waiting
-          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
+          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{cancelled ? 'Cancelado' : a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
           : <StatusBadge status={a.assignment_status} />}
       </div>
 
@@ -214,7 +226,23 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               <strong style={{ color: '#4ade80' }}>{a.driver_cost.toFixed(2)} €</strong>
             </div>
           )}
-          {waiting && !a.can_respond && (
+          {cancelled && (
+            <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 700 }}>
+              ⚠️ {a.company_name || 'La empresa'} ha cancelado este servicio.
+            </p>
+          )}
+          {cancelled && a.is_assignee && (
+            <button className="btn-primary" disabled={busy} onClick={ackCancel}
+              style={{ marginTop: '0.75rem', width: '100%', background: '#dc2626' }}>
+              Entendido, borrar servicio
+            </button>
+          )}
+          {cancelled && !a.is_assignee && (
+            <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
+              Esperando a que {a.driver_name || 'el conductor'} confirme la cancelación.
+            </p>
+          )}
+          {!cancelled && waiting && !a.can_respond && (
             <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
               Esperando a que {a.driver_name || 'el conductor'} {a.change_pending ? 'acepte el cambio' : 'lo acepte'}.
             </p>
@@ -282,6 +310,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         payment_status: row.payment_status ?? null,
         company_name: row.company_name ?? null,
         welcome_sign_name: row.welcome_sign_name ?? null,
+        cancel_notice: !!row.cancel_notice,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
