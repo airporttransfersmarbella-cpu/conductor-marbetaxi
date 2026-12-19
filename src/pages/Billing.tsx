@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { dbFetch } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { RefreshCw, FileText } from 'lucide-react';
 import type { DriverCtx } from '../App';
 
@@ -8,11 +8,9 @@ interface Assignment {
   assignment_status: string;
   driver_cost: number;
   company_commission: number;
-  total_amount: number;
-  assigned_at: string;
-  completed_at: string | null;
-  invoiced_at: string | null;
-  liquidation_id: string | null;
+  liquidated: boolean;
+  driver_name: string | null;
+  is_assignee: boolean;
   reservation: {
     pickup_location: string;
     dropoff_location: string;
@@ -47,17 +45,30 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await dbFetch(
-        `driver_assignments?driver_id=eq.${driver.driverId}` +
-        '&assignment_status=in.(pending,completed,invoiced)' +
-        '&select=id,assignment_status,driver_cost,company_commission,total_amount,assigned_at,completed_at,invoiced_at,liquidation_id,' +
-        'reservation:reservation_id(pickup_location,dropoff_location,pickup_datetime,guest_name,price_total,payment_method)' +
-        '&order=assigned_at.desc&limit=200'
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.message || `Error ${res.status}`);
+      // La misma función que Mis viajes: junta todas las fichas de la cuenta, los servicios como
+      // subconductor y los del equipo propio, así las dos pantallas cuadran.
+      const { data, error: err } = await supabase.rpc('get_my_rides', { p_driver_id: driver.driverId });
+      if (err) throw new Error(err.message);
       setError(null);
-      setAssignments((data as Assignment[]).filter(a => a.reservation));
+      setAssignments((data || [])
+        .filter((r: any) => r.assignment_status === 'pending' || r.assignment_status === 'completed')
+        .map((r: any) => ({
+          id: r.assignment_id,
+          assignment_status: r.assignment_status,
+          driver_cost: Number(r.driver_cost) || 0,
+          company_commission: Number(r.company_commission) || 0,
+          liquidated: !!r.liquidated,
+          driver_name: r.driver_name,
+          is_assignee: !!r.is_assignee,
+          reservation: {
+            pickup_location: r.pickup_location || '',
+            dropoff_location: r.dropoff_location || '',
+            pickup_datetime: r.pickup_datetime,
+            guest_name: r.guest_name,
+            price_total: Number(r.price_total) || 0,
+            payment_method: r.payment_method,
+          },
+        })));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -69,7 +80,7 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
 
   const done         = assignments.filter(a => a.assignment_status === 'completed');
   const total        = done.reduce((s, a) => s + (a.driver_cost || 0), 0);
-  const paid         = done.filter(a => a.liquidation_id).reduce((s, a) => s + (a.driver_cost || 0), 0);
+  const paid         = done.filter(a => a.liquidated).reduce((s, a) => s + (a.driver_cost || 0), 0);
   const pending      = total - paid;
   const countDone    = done.length;
 
@@ -138,12 +149,13 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
                       {r.pickup_location.split(',')[0]} → {r.dropoff_location.split(',')[0]}
                     </p>
                     {r.guest_name && <p style={{ margin: 0, fontSize: '0.78rem', color: '#6b7280' }}>👤 {r.guest_name}</p>}
+                    {!a.is_assignee && a.driver_name && <p style={{ margin: 0, fontSize: '0.78rem', color: '#6b7280' }}>🚗 {a.driver_name}</p>}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <p style={{ margin: '0 0 0.25rem', fontSize: '1.1rem', fontWeight: 700, color: a.driver_cost > 0 ? '#4ade80' : '#6b7280' }}>
                       {a.driver_cost > 0 ? `${a.driver_cost.toFixed(2)} €` : '—'}
                     </p>
-                    <StatusBadge status={a.liquidation_id ? 'invoiced' : a.assignment_status} />
+                    <StatusBadge status={a.liquidated ? 'invoiced' : a.assignment_status} />
                   </div>
                 </div>
 
@@ -170,7 +182,7 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
                         {r.payment_method === 'PAO' ? 'Pagado online' : 'Cobrar en destino'}
                       </span>
                     </div>
-                    {a.liquidation_id && (
+                    {a.liquidated && (
                       <p style={{ margin: '0.25rem 0 0', color: '#c084fc', fontSize: '0.75rem' }}>
                         ✓ Incluido en liquidación
                       </p>
