@@ -42,6 +42,7 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading]         = useState(true);
   const [expanded, setExpanded]       = useState<string | null>(null);
+  const [error, setError]             = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -50,11 +51,15 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
         `driver_assignments?driver_id=eq.${driver.driverId}` +
         '&assignment_status=in.(pending,completed,invoiced)' +
         '&select=id,assignment_status,driver_cost,company_commission,total_amount,assigned_at,completed_at,invoiced_at,liquidation_id,' +
-        'reservation(pickup_location,dropoff_location,pickup_datetime,guest_name,price_total,payment_method)' +
+        'reservation:reservation_id(pickup_location,dropoff_location,pickup_datetime,guest_name,price_total,payment_method)' +
         '&order=assigned_at.desc&limit=200'
       );
-      const data: Assignment[] = await res.json();
-      setAssignments(data.filter(a => a.reservation));
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.message || `Error ${res.status}`);
+      setError(null);
+      setAssignments((data as Assignment[]).filter(a => a.reservation));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
@@ -62,11 +67,11 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
 
   useEffect(() => { load(); }, [load]);
 
-  // Summary stats
-  const total        = assignments.reduce((s, a) => s + (a.driver_cost || 0), 0);
-  const pending      = assignments.filter(a => a.assignment_status === 'pending').reduce((s, a) => s + (a.driver_cost || 0), 0);
-  const paid         = assignments.filter(a => a.assignment_status === 'invoiced').reduce((s, a) => s + (a.driver_cost || 0), 0);
-  const countDone    = assignments.filter(a => a.assignment_status !== 'cancelled').length;
+  const done         = assignments.filter(a => a.assignment_status === 'completed');
+  const total        = done.reduce((s, a) => s + (a.driver_cost || 0), 0);
+  const paid         = done.filter(a => a.liquidation_id).reduce((s, a) => s + (a.driver_cost || 0), 0);
+  const pending      = total - paid;
+  const countDone    = done.length;
 
   return (
     <div className="safe-top safe-bottom page-content">
@@ -83,7 +88,13 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
 
       {loading && <div className="spinner" />}
 
-      {!loading && (
+      {!loading && error && (
+        <div className="empty-state">
+          <p>No se pudo cargar la facturación: {error}</p>
+        </div>
+      )}
+
+      {!loading && !error && (
         <div style={{ padding: '0 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {/* Summary cards */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
@@ -132,7 +143,7 @@ export default function Billing({ driver }: { driver: DriverCtx }) {
                     <p style={{ margin: '0 0 0.25rem', fontSize: '1.1rem', fontWeight: 700, color: a.driver_cost > 0 ? '#4ade80' : '#6b7280' }}>
                       {a.driver_cost > 0 ? `${a.driver_cost.toFixed(2)} €` : '—'}
                     </p>
-                    <StatusBadge status={a.assignment_status} />
+                    <StatusBadge status={a.liquidation_id ? 'invoiced' : a.assignment_status} />
                   </div>
                 </div>
 
