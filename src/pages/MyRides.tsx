@@ -18,6 +18,7 @@ interface Assignment {
   company_name: string | null;
   welcome_sign_name: string | null;
   cancel_notice: boolean;
+  rejected_by_name: string | null;
   can_respond: boolean;
   reservation: {
     id: string;
@@ -68,10 +69,11 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const cancelled = a.cancel_notice;
   const waitingOther = a.awaiting_acceptance && !a.can_respond && !cancelled;
   const waiting = (a.awaiting_acceptance && !waitingOther) || cancelled;
+  const toAssign = a.can_respond && !!a.rejected_by_name;
   const paid = r.payment_method === 'PAO' || a.payment_status === 'paid';
 
   async function respond(accept: boolean) {
-    if (!accept && !confirm('¿Rechazar este servicio?')) return;
+    if (!accept && !confirm(toAssign ? `¿Devolver este servicio a ${a.company_name || 'la empresa'}?` : '¿Rechazar este servicio?')) return;
     setBusy(true);
     setError('');
     const { data, error: err } = await supabase.rpc('respond_assignment', { p_assignment_id: a.id, p_accept: accept });
@@ -121,7 +123,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
         {waitingOther
           ? <span className="badge" style={{ background: '#451a03', color: '#fbbf24' }}>Esperando a {a.driver_name || 'tu conductor'}</span>
           : waiting
-          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{cancelled ? 'Cancelado' : a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
+          ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{cancelled ? 'Cancelado' : toAssign ? 'Pendiente de asignar' : a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
           : <StatusBadge status={a.assignment_status} />}
       </div>
 
@@ -251,6 +253,11 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               Esperando a que {a.driver_name || 'el conductor'} {a.change_pending ? 'acepte el cambio' : 'lo acepte'}.
             </p>
           )}
+          {toAssign && (
+            <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
+              {a.rejected_by_name} lo ha rechazado. Hazlo tú, pásaselo a otro conductor desde la web o devuélvelo a {a.company_name || 'la empresa'}.
+            </p>
+          )}
           {a.can_respond && a.change_pending && (
             <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
               Han cambiado datos de este servicio. Revísalos y acepta el cambio o rechaza el servicio.
@@ -260,11 +267,11 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
             <div style={{ display: 'flex', gap: 8, marginTop: '0.75rem' }} onClick={e => e.stopPropagation()}>
               <button className="btn-primary" disabled={busy} onClick={() => respond(true)}
                 style={{ flex: 1, background: '#16a34a' }}>
-                {a.change_pending ? 'Aceptar cambio' : 'Aceptar servicio'}
+                {toAssign ? 'Lo hago yo' : a.change_pending ? 'Aceptar cambio' : 'Aceptar servicio'}
               </button>
               <button className="btn-ghost" disabled={busy} onClick={() => respond(false)}
                 style={{ flex: 1, color: '#f87171', borderColor: '#f87171' }}>
-                {a.change_pending ? 'Rechazar servicio' : 'Rechazar'}
+                {toAssign ? `Devolver a ${a.company_name || 'la empresa'}` : a.change_pending ? 'Rechazar servicio' : 'Rechazar'}
               </button>
             </div>
           )}
@@ -315,6 +322,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         company_name: row.company_name ?? null,
         welcome_sign_name: row.welcome_sign_name ?? null,
         cancel_notice: !!row.cancel_notice,
+        rejected_by_name: row.rejected_by_name || null,
         can_respond: !!row.can_respond,
         reservation: {
           id: row.reservation_id,
