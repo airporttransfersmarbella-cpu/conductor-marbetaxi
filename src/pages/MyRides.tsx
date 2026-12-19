@@ -66,7 +66,8 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const r = a.reservation;
   const isPast = new Date(r.pickup_datetime) < new Date();
   const cancelled = a.cancel_notice;
-  const waiting = a.awaiting_acceptance || cancelled;
+  const waitingOther = a.awaiting_acceptance && !a.can_respond && !cancelled;
+  const waiting = (a.awaiting_acceptance && !waitingOther) || cancelled;
   const paid = r.payment_method === 'PAO' || a.payment_status === 'paid';
 
   async function respond(accept: boolean) {
@@ -91,7 +92,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   }
 
   async function giveBack() {
-    if (!confirm('¿Seguro que quieres devolver este servicio?')) return;
+    if (!confirm(`¿Seguro que quieres devolver este servicio a ${a.company_name || 'la empresa'}? Dejará de ser tuyo${a.driver_name && !a.is_assignee ? ` y de ${a.driver_name}` : ''}.`)) return;
     setBusy(true);
     setError('');
     const { data, error: err } = await supabase.rpc('return_assignment', { p_assignment_id: a.id });
@@ -107,8 +108,9 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       onClick={() => setOpen(v => !v)}
       style={{
         cursor: 'pointer',
-        borderLeft: `3px solid ${waiting ? '#ef4444' : isPast ? '#374151' : '#6366f1'}`,
+        borderLeft: `3px solid ${waiting ? '#ef4444' : waitingOther ? '#f59e0b' : isPast ? '#374151' : '#6366f1'}`,
         ...(waiting ? { background: 'rgba(239,68,68,0.12)', borderColor: 'rgba(239,68,68,0.5)' } : {}),
+        ...(waitingOther ? { background: 'rgba(245,158,11,0.10)', borderColor: 'rgba(245,158,11,0.45)' } : {}),
       }}
     >
       {/* Top row */}
@@ -116,7 +118,9 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: isPast ? '#6b7280' : '#6366f1', fontSize: '0.78rem', fontWeight: 600 }}>
           <Clock size={11} /> {fmtDate(r.pickup_datetime)}
         </span>
-        {waiting
+        {waitingOther
+          ? <span className="badge" style={{ background: '#451a03', color: '#fbbf24' }}>Esperando a {a.driver_name || 'tu conductor'}</span>
+          : waiting
           ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{cancelled ? 'Cancelado' : a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
           : <StatusBadge status={a.assignment_status} />}
       </div>
@@ -242,8 +246,8 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
               Esperando a que {a.driver_name || 'el conductor'} confirme la cancelación.
             </p>
           )}
-          {!cancelled && waiting && !a.can_respond && (
-            <p style={{ margin: '0.5rem 0 0', color: '#f87171', fontWeight: 600 }}>
+          {waitingOther && (
+            <p style={{ margin: '0.5rem 0 0', color: '#fbbf24', fontWeight: 600 }}>
               Esperando a que {a.driver_name || 'el conductor'} {a.change_pending ? 'acepte el cambio' : 'lo acepte'}.
             </p>
           )}
