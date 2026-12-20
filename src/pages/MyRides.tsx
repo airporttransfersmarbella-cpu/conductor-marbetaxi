@@ -425,12 +425,19 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
             {label}
           </button>
         ))}
-        <input type="date" value={day} onChange={e => setDay(e.target.value)} aria-label="Buscar por fecha"
-          style={{
-            padding: '0.4rem 0.6rem', borderRadius: 999, fontSize: '0.85rem', fontWeight: 600, colorScheme: 'dark',
-            background: day && day !== today && day !== tomorrow ? '#4f46e5' : '#1f1f3a', color: 'white',
-            border: '1px solid #3730a3', outline: 'none',
-          }} />
+        {/* En iPhone el campo de fecha vacío no se ve: botón visible con el selector nativo transparente encima. */}
+        <label style={{
+          position: 'relative', overflow: 'hidden', display: 'inline-flex', alignItems: 'center', gap: 6,
+          padding: '0.45rem 0.9rem', borderRadius: 999, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
+          background: day && day !== today && day !== tomorrow ? '#4f46e5' : '#1f1f3a',
+          color: day && day !== today && day !== tomorrow ? 'white' : '#c7d2fe', border: '1px solid #3730a3',
+        }}>
+          📅 {day && day !== today && day !== tomorrow
+            ? new Date(`${day}T12:00:00`).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: '2-digit' })
+            : 'Fecha'}
+          <input type="date" value={day} onChange={e => setDay(e.target.value)} aria-label="Buscar por fecha"
+            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', border: 'none' }} />
+        </label>
       </div>
 
       {loading && <div className="spinner" />}
