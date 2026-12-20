@@ -415,8 +415,8 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
 
 
       <div style={{ padding: '0 1rem 0.75rem', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-        {([['', 'Todos'], [today, 'Hoy'], [tomorrow, 'Mañana']] as const).map(([v, label]) => (
-          <button key={label} onClick={() => setDay(v)}
+        {([[today, 'Hoy'], [tomorrow, 'Mañana']] as const).map(([v, label]) => (
+          <button key={label} onClick={() => setDay(d => d === v ? '' : v)}
             style={{
               padding: '0.45rem 0.9rem', borderRadius: 999, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
               background: day === v ? '#4f46e5' : '#1f1f3a', color: day === v ? 'white' : '#c7d2fe',
