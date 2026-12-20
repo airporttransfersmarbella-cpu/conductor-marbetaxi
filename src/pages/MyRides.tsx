@@ -294,6 +294,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
   const [loading, setLoading]   = useState(true);
   const [showPast, setShowPast] = useState(false);
   const [onlyDriver, setOnlyDriver] = useState<string>('');
+  const [day, setDay] = useState<string>('');
 
   // Con conductores a su cargo (cuenta de autónomo o empresa) puede ver los viajes de cada uno. Se agrupa
   // por nombre: el dueño tiene una ficha en su cuenta y otra como colaborador de cada empresa.
@@ -302,6 +303,17 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
   const byDriver = (list: Assignment[]) => onlyDriver ? list.filter(a => a.driver_name === onlyDriver) : list;
   const shownUpcoming = byDriver(upcoming);
   const shownPast = byDriver(past);
+
+  // Filtro por día (hoy, mañana o cualquier fecha, pasada o futura), en hora de España.
+  const dayKey = (d: Date | string) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const today = dayKey(new Date());
+  const tomorrow = dayKey(new Date(Date.now() + 86400000));
+  const ofDay = day
+    ? [...shownPast, ...shownUpcoming].filter(a => dayKey(a.reservation.pickup_datetime) === day)
+        .sort((x, y) => new Date(x.reservation.pickup_datetime).getTime() - new Date(y.reservation.pickup_datetime).getTime())
+    : [];
+  const dayLabel = day === today ? 'hoy' : day === tomorrow ? 'mañana'
+    : day ? new Date(`${day}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -371,7 +383,9 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
       <div style={{ padding: '1rem 1rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
           <h1 style={{ fontSize: '1.2rem', fontWeight: 700, margin: 0 }}>Mis viajes</h1>
-          <p style={{ color: '#6b7280', fontSize: '0.8rem', margin: '2px 0 0' }}>{shownUpcoming.length} próximos · {shownPast.length} realizados</p>
+          <p style={{ color: '#6b7280', fontSize: '0.8rem', margin: '2px 0 0' }}>
+            {day ? `${ofDay.length} ${ofDay.length === 1 ? 'viaje' : 'viajes'} ${dayLabel}` : `${shownUpcoming.length} próximos · ${shownPast.length} realizados`}
+          </p>
         </div>
         <button className="btn-ghost" onClick={() => load()} style={{ padding: '0.4rem 0.75rem' }}>
           <RefreshCw size={14} />
@@ -399,9 +413,41 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
         </div>
       )}
 
+
+      <div style={{ padding: '0 1rem 0.75rem', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+        {([['', 'Todos'], [today, 'Hoy'], [tomorrow, 'Mañana']] as const).map(([v, label]) => (
+          <button key={label} onClick={() => setDay(v)}
+            style={{
+              padding: '0.45rem 0.9rem', borderRadius: 999, fontSize: '0.85rem', fontWeight: 600, cursor: 'pointer',
+              background: day === v ? '#4f46e5' : '#1f1f3a', color: day === v ? 'white' : '#c7d2fe',
+              border: `1px solid ${day === v ? '#4f46e5' : '#3730a3'}`,
+            }}>
+            {label}
+          </button>
+        ))}
+        <input type="date" value={day} onChange={e => setDay(e.target.value)} aria-label="Buscar por fecha"
+          style={{
+            padding: '0.4rem 0.6rem', borderRadius: 999, fontSize: '0.85rem', fontWeight: 600, colorScheme: 'dark',
+            background: day && day !== today && day !== tomorrow ? '#4f46e5' : '#1f1f3a', color: 'white',
+            border: '1px solid #3730a3', outline: 'none',
+          }} />
+      </div>
+
       {loading && <div className="spinner" />}
 
-      {!loading && (
+      {!loading && day && (
+        <div style={{ padding: '0 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          {ofDay.length === 0 && (
+            <div className="empty-state">
+              <Calendar size={40} />
+              <p>No hay viajes {dayLabel}</p>
+            </div>
+          )}
+          {ofDay.map(a => <RideCard key={a.id} a={a} onChanged={load} />)}
+        </div>
+      )}
+
+      {!loading && !day && (
         <div style={{ padding: '0 1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           {shownUpcoming.length === 0 && !showPast && (
             <div className="empty-state">
