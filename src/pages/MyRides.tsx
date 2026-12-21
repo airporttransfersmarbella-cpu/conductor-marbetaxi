@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck, Presentation, MessageCircle, Share2, Send, Mail, Copy, FileText } from 'lucide-react';
 import NameBoard from '../components/NameBoard';
@@ -162,7 +162,7 @@ function ShareMenu({ a, onClose }: { a: Assignment; onClose: () => void }) {
   const text = shareText(a);
   const t = encodeURIComponent(text);
   const subject = encodeURIComponent(`Servicio ${fmtDate(a.reservation.pickup_datetime)}`);
-  const options: [string, string, string, JSX.Element][] = [
+  const options: [string, string, string, ReactNode][] = [
     ['WhatsApp', `https://wa.me/?text=${t}`, '#16a34a', <MessageCircle size={16} />],
     ['Telegram', `https://t.me/share/url?url=${t}`, '#0088cc', <Send size={16} />],
     ['Correo', `mailto:?subject=${subject}&body=${t}`, '#4b5563', <Mail size={16} />],
