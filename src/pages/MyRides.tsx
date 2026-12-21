@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
-import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck, Presentation, MessageCircle } from 'lucide-react';
+import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck, Presentation, MessageCircle, Share2, Send, Mail, Copy, FileText } from 'lucide-react';
 import NameBoard from '../components/NameBoard';
 import type { DriverCtx } from '../App';
 
@@ -58,10 +58,151 @@ function whatsappUrl(phone: string) {
   return `https://wa.me/${phone.replace(/\D/g, '').replace(/^00/, '')}`;
 }
 
+interface FlightLive { status: string; delay_min: number | null; arr_time: string | null; dep_time: string | null; arr_iata: string | null }
+
+const FLIGHT_LOOK: Record<string, { label: string; bg: string; fg: string }> = {
+  en_vuelo:   { label: 'En vuelo',   bg: '#052e16', fg: '#4ade80' },
+  retrasado:  { label: 'Retrasado',  bg: '#451a03', fg: '#fbbf24' },
+  aterrizado: { label: 'Aterrizado', bg: '#172554', fg: '#93c5fd' },
+  cancelado:  { label: 'Cancelado',  bg: '#4a1d1d', fg: '#f87171' },
+  desviado:   { label: 'Desviado',   bg: '#4a1d1d', fg: '#f87171' },
+  programado: { label: 'Programado', bg: '#1f1f3a', fg: '#c7d2fe' },
+};
+
+function flightradarUrl(flight: string) {
+  return `https://www.flightradar24.com/data/flights/${flight.replace(/\s+/g, '').toLowerCase()}`;
+}
+
+// Estado del vuelo solo el día del servicio, desde 4 h antes de la recogida; se repite cada 10 min hasta que aterriza.
+function FlightStatus({ flight, pickup }: { flight: string; pickup: string }) {
+  const [info, setInfo] = useState<FlightLive | null>(null);
+  const madrid = (d: Date | string) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const active = madrid(pickup) === madrid(new Date()) && Date.now() >= new Date(pickup).getTime() - 4 * 3600000;
+
+  useEffect(() => {
+    if (!active) return;
+    let stop = false;
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const { data } = await supabase.functions.invoke('flight-live', { body: { flight } });
+      if (stop || !data || data.error) return;
+      setInfo(data);
+      if (data.status === 'aterrizado' || data.status === 'cancelado') clearInterval(timer);
+    };
+    check();
+    const timer = setInterval(check, 10 * 60 * 1000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [flight, active]);
+
+  const look = info && FLIGHT_LOOK[info.status];
+  const time = info && (info.status === 'aterrizado' ? info.arr_time : info.arr_iata === 'AGP' ? info.arr_time && `llega ${info.arr_time}` : info.dep_time && `sale ${info.dep_time}`);
+  return (
+    <a href={flightradarUrl(flight)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+      title="Ver el vuelo en directo en Flightradar24"
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', color: look ? look.fg : '#93c5fd', fontWeight: 600 }}>
+      ✈ {flight}
+      {look && (
+        <span style={{ padding: '0.1rem 0.5rem', borderRadius: 999, background: look.bg, color: look.fg, fontSize: '0.75rem' }}>
+          {look.label}{time ? ` · ${time}` : ''}
+        </span>
+      )}
+    </a>
+  );
+}
+
+function mapsUrl(place: string) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
+}
+
+function shareText(a: Assignment) {
+  const r = a.reservation;
+  return [
+    '🚖 Servicio',
+    `📅 ${fmtDate(r.pickup_datetime)}`,
+    `📍 Recogida: ${r.pickup_location}`,
+    mapsUrl(r.pickup_location),
+    `🏁 Destino: ${r.dropoff_location}`,
+    mapsUrl(r.dropoff_location),
+    `👥 ${r.pax} pax · 🚗 ${r.vehicle_type}`,
+    r.flight_number && `✈ Vuelo: ${r.flight_number}`,
+    r.flight_number && flightradarUrl(r.flight_number),
+    r.guest_name && `👤 Pasajero: ${r.guest_name}`,
+    r.return_datetime && `↩ Vuelta: ${fmtDate(r.return_datetime)}`,
+    r.notes && `📝 ${r.notes}`,
+  ].filter(Boolean).join('\n');
+}
+
+// El PDF usa la fuente estándar (Helvetica), que no tiene emojis: se quitan de cada línea.
+async function sharePdf(a: Assignment) {
+  const { jsPDF } = await import('jspdf');
+  const doc = new jsPDF();
+  const lines = shareText(a).split('\n').map(l => l.replace(/^\S+\s/, '').replace(/[^\x20-\xFF]/g, '').trim());
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(18);
+  doc.text(lines[0], 20, 25);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(12);
+  let y = 40;
+  for (const l of lines.slice(1)) {
+    const wrapped = doc.splitTextToSize(l, 170);
+    doc.text(wrapped, 20, y);
+    y += wrapped.length * 7 + 2;
+  }
+  const name = `servicio-${new Date(a.reservation.pickup_datetime).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })}.pdf`;
+  const file = new File([doc.output('blob')], name, { type: 'application/pdf' });
+  if (navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] }).catch(() => {});
+  } else {
+    doc.save(name);
+  }
+}
+
+function ShareMenu({ a, onClose }: { a: Assignment; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const text = shareText(a);
+  const t = encodeURIComponent(text);
+  const subject = encodeURIComponent(`Servicio ${fmtDate(a.reservation.pickup_datetime)}`);
+  const options: [string, string, string, JSX.Element][] = [
+    ['WhatsApp', `https://wa.me/?text=${t}`, '#16a34a', <MessageCircle size={16} />],
+    ['Telegram', `https://t.me/share/url?url=${t}`, '#0088cc', <Send size={16} />],
+    ['Correo', `mailto:?subject=${subject}&body=${t}`, '#4b5563', <Mail size={16} />],
+    ['Gmail', `https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${t}`, '#dc2626', <Mail size={16} />],
+  ];
+  const btn = { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0.6rem', borderRadius: 10, color: 'white', textDecoration: 'none', fontWeight: 700, border: 'none', cursor: 'pointer', fontSize: '0.85rem' } as const;
+
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+  }
+
+  return (
+    <div onClick={e => e.stopPropagation()} style={{ cursor: 'default', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, margin: '0 0 0.75rem' }}>
+      {options.map(([label, href, bg, icon]) => (
+        <a key={label} href={href} target="_blank" rel="noopener noreferrer" onClick={onClose} style={{ ...btn, background: bg }}>
+          {icon} {label}
+        </a>
+      ))}
+      <button type="button" onClick={copy} style={{ ...btn, background: '#1f1f3a', border: '1px solid #4f46e5' }}>
+        <Copy size={16} /> {copied ? 'Copiado' : 'Copiar'}
+      </button>
+      <button type="button" onClick={() => sharePdf(a).then(onClose)} style={{ ...btn, background: '#7c3aed' }}>
+        <FileText size={16} /> PDF
+      </button>
+      {'share' in navigator && (
+        <button type="button" onClick={() => navigator.share({ text }).then(onClose).catch(() => {})}
+          style={{ ...btn, background: '#1f1f3a', border: '1px solid #4f46e5' }}>
+          <Share2 size={16} /> Más…
+        </button>
+      )}
+    </div>
+  );
+}
+
 function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [board, setBoard] = useState(false);
   const [phoneMenu, setPhoneMenu] = useState(false);
+  const [shareMenu, setShareMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const r = a.reservation;
@@ -120,12 +261,20 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: isPast ? '#6b7280' : '#6366f1', fontSize: '0.78rem', fontWeight: 600 }}>
           <Clock size={11} /> {fmtDate(r.pickup_datetime)}
         </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <button type="button" title="Compartir servicio" onClick={e => { e.stopPropagation(); setShareMenu(v => !v); }}
+          style={{ display: 'flex', alignItems: 'center', padding: '0.25rem 0.45rem', borderRadius: 8, border: '1px solid #4f46e5', background: shareMenu ? '#4f46e5' : '#1f1f3a', color: shareMenu ? 'white' : '#a5b4fc', cursor: 'pointer' }}>
+          <Share2 size={15} />
+        </button>
         {waitingOther
           ? <span className="badge" style={{ background: '#451a03', color: '#fbbf24' }}>Esperando a {a.driver_name || 'tu conductor'}</span>
           : waiting
           ? <span className="badge" style={{ background: '#4a1d1d', color: '#f87171' }}>{cancelled ? 'Cancelado' : toAssign ? 'Pendiente de asignar' : a.change_pending ? 'Aceptar cambio' : 'Pendiente de aceptar'}</span>
           : <StatusBadge status={a.assignment_status} />}
+        </span>
       </div>
+
+      {shareMenu && <ShareMenu a={a} onClose={() => setShareMenu(false)} />}
 
       {a.driver_name && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: '0.5rem', fontSize: '0.82rem', color: isPast ? '#6b7280' : '#a5b4fc', fontWeight: 600 }}>
@@ -146,10 +295,10 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       </div>
 
       {/* Pax & vehicle */}
-      <div style={{ display: 'flex', gap: '1rem', fontSize: '0.78rem', color: '#9ca3af', marginBottom: '0.5rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem 1rem', fontSize: '0.78rem', color: '#9ca3af', marginBottom: '0.5rem' }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Users size={11} /> {r.pax} pax</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Car size={11} /> {r.vehicle_type}</span>
-        {r.flight_number && <span>✈ {r.flight_number}</span>}
+        {r.flight_number && <FlightStatus flight={r.flight_number} pickup={r.pickup_datetime} />}
       </div>
 
       {/* Expand toggle */}
