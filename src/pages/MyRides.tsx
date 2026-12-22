@@ -114,29 +114,49 @@ function mapsUrl(place: string) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`;
 }
 
+const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
+
+// Mensaje para WhatsApp: los *asteriscos* salen en negrita. El PDF usa el mismo texto sin ellos.
 function shareText(a: Assignment) {
   const r = a.reservation;
+  const paid = r.payment_method === 'PAO' || a.payment_status === 'paid';
+  const price = Number(r.price_total || 0);
+  const commission = Number(a.company_commission || 0);
+  const mine = paid ? price - commission : Number(a.driver_cost || 0);
+  const date = fmtDate(r.pickup_datetime);
+  const extras = (r.extras || []).filter(e => e.name !== '__hide_tolls__').map(e => `${e.quantity ?? 1}× ${e.name}`).join(', ');
+  const sign = a.welcome_sign_name?.trim();
   return [
-    '🚖 Servicio',
-    `📅 ${fmtDate(r.pickup_datetime)}`,
-    `📍 Recogida: ${r.pickup_location}`,
-    mapsUrl(r.pickup_location),
-    `🏁 Destino: ${r.dropoff_location}`,
-    mapsUrl(r.dropoff_location),
-    `👥 ${r.pax} pax · 🚗 ${r.vehicle_type}`,
-    r.flight_number && `✈ Vuelo: ${r.flight_number}`,
-    r.flight_number && flightradarUrl(r.flight_number),
-    r.guest_name && `👤 Pasajero: ${r.guest_name}`,
-    r.return_datetime && `↩ Vuelta: ${fmtDate(r.return_datetime)}`,
-    r.notes && `📝 ${r.notes}`,
-  ].filter(Boolean).join('\n');
+    `🚖 *SERVICIO${a.company_name ? ` · ${a.company_name.toUpperCase()}` : ''}*`,
+    `📅 *${date.charAt(0).toUpperCase() + date.slice(1)}*`,
+    '',
+    `📍 *Recogida:* ${r.pickup_location}`,
+    `🏁 *Destino:* ${r.dropoff_location}`,
+    r.flight_number && `✈️ *Vuelo:* ${r.flight_number}`,
+    r.return_datetime && `↩️ *Vuelta:* ${fmtDate(r.return_datetime)}`,
+    '',
+    r.guest_name && `👤 *Pasajero:* ${r.guest_name}`,
+    r.guest_phone && `📞 *Teléfono:* ${r.guest_phone}`,
+    sign && sign !== r.guest_name && `🪧 *Cartel:* ${sign}`,
+    `👥 *Pasajeros:* ${r.pax}`,
+    `🚗 *Vehículo:* ${r.vehicle_type}`,
+    extras && `🧳 *Extras:* ${extras}`,
+    r.notes && `📝 *Notas:* ${r.notes.trim()}`,
+    a.driver_name && `🧑‍✈️ *Conductor:* ${a.driver_name}`,
+    '',
+    '💶 *PAGO*',
+    paid ? '⚠️ *YA PAGADO · NO COBRAR AL CLIENTE*' : `💰 *Cobrar al cliente:* ${eur(price)}`,
+    `▪️ Precio del servicio: ${eur(price)}`,
+    commission !== 0 && `▪️ Comisión empresa: ${eur(commission)}`,
+    mine > 0 && `▪️ *Importe conductor: ${eur(mine)}*`,
+  ].filter((l): l is string => typeof l === 'string').join('\n');
 }
 
-// El PDF usa la fuente estándar (Helvetica), que no tiene emojis: se quitan de cada línea.
+// El PDF usa la fuente estándar (Helvetica), que no tiene emojis: se quitan, igual que los asteriscos de negrita.
 async function sharePdf(a: Assignment) {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF();
-  const lines = shareText(a).split('\n').map(l => l.replace(/^\S+\s/, '').replace(/[^\x20-\xFF]/g, '').trim());
+  const lines = shareText(a).replace(/\*/g, '').split('\n').map(l => l.replace(/·/g, '-').replace(/[^\x20-\xFF€]/g, '').trim());
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.text(lines[0], 20, 25);
@@ -286,11 +306,11 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem', marginBottom: '0.5rem' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <MapPin size={13} color="#4ade80" style={{ marginTop: 2, flexShrink: 0 }} />
-          <span style={{ fontSize: '0.82rem', lineHeight: 1.3 }}>{r.pickup_location}</span>
+          <a href={mapsUrl(r.pickup_location)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ fontSize: '0.82rem', lineHeight: 1.3, color: 'inherit', textDecoration: 'underline', textDecorationColor: '#4b5563', textUnderlineOffset: 3 }}>{r.pickup_location}</a>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <MapPin size={13} color="#f87171" style={{ marginTop: 2, flexShrink: 0 }} />
-          <span style={{ fontSize: '0.82rem', lineHeight: 1.3 }}>{r.dropoff_location}</span>
+          <a href={mapsUrl(r.dropoff_location)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ fontSize: '0.82rem', lineHeight: 1.3, color: 'inherit', textDecoration: 'underline', textDecorationColor: '#4b5563', textUnderlineOffset: 3 }}>{r.dropoff_location}</a>
         </div>
       </div>
 
