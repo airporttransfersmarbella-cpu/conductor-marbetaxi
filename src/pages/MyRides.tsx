@@ -50,6 +50,7 @@ function StatusBadge({ status }: { status: string }) {
     completed: { label: 'Completado', cls: 'badge-done' },
     invoiced:  { label: 'Facturado',  cls: 'badge-paid' },
     cancelled: { label: 'Cancelado',  cls: 'badge-done' },
+    unassigned: { label: 'Sin asignar', cls: 'badge-unassigned' },
   };
   const { label, cls } = map[status] || { label: status, cls: 'badge-done' };
   return <span className={`badge ${cls}`}>{label}</span>;
@@ -473,7 +474,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           {paid ? (
             <div style={{ marginTop: '0.25rem', padding: '0.6rem 0.75rem', borderRadius: 8, background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', color: '#f87171', fontWeight: 700 }}>
               <div>⚠️ NO COBRAR AL CLIENTE, YA ESTÁ PAGADO ⚠️</div>
-              <div style={{ fontSize: '1.1rem' }}>Tu importe: {(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
+              <div style={{ fontSize: '1.1rem' }}>{a.is_assignee ? 'Tu importe' : 'Importe conductor'}: {(Number(r.price_total || 0) - Number(a.company_commission || 0)).toFixed(2).replace('.', ',')} €</div>
             </div>
           ) : (
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.25rem' }}>
@@ -495,7 +496,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
           )}
           {!paid && a.driver_cost > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span>Tu importe:</span>
+              <span>{a.is_assignee ? 'Tu importe' : 'Importe conductor'}:</span>
               <strong style={{ color: '#4ade80' }}>{a.driver_cost.toFixed(2)} €</strong>
             </div>
           )}
@@ -585,7 +586,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const { data, error } = await supabase.rpc('get_my_rides', { p_driver_id: driver.driverId });
+      const { data, error } = await supabase.rpc('get_fleet_rides', { p_driver_id: driver.driverId });
       if (error) { console.error('get_my_rides error:', error); return; }
       const all: Assignment[] = (data || []).map((row: any) => ({
         id: row.assignment_id,
@@ -635,6 +636,7 @@ export default function MyRides({ driver }: { driver: DriverCtx }) {
     const refresh = () => { if (document.visibilityState === 'visible') load(true); };
     const channel = supabase.channel(`rides-${driver.driverId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_assignments' }, () => load(true))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, () => load(true))
       .subscribe();
     const timer = setInterval(refresh, 2 * 60 * 1000);
     document.addEventListener('visibilitychange', refresh);
