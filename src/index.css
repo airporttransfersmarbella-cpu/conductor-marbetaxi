@@ -24,7 +24,7 @@ body {
 
 /* Status bar padding on iOS */
 .safe-top { padding-top: max(1rem, env(safe-area-inset-top)); }
-.safe-bottom { padding-bottom: max(4rem, calc(env(safe-area-inset-bottom) + 4rem)); }
+.safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom) + 6rem); }
 
 /* Scrollable content area */
 .page-content {
