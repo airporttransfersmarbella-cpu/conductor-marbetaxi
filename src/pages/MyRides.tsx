@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck, Presentation, MessageCircle, Share2, Send, Mail, Copy, FileText } from 'lucide-react';
 import NameBoard from '../components/NameBoard';
 import type { DriverCtx } from '../App';
+import TextoConEnlaces from '../components/TextoConEnlaces';
 
 interface Assignment {
   id: string;
@@ -363,7 +364,7 @@ function RideCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
             </div>
           )}
           {r.return_datetime && <p style={{ margin: 0 }}>↩ Vuelta: {fmtDate(r.return_datetime)}</p>}
-          {r.notes && <p style={{ margin: '0.25rem 0', padding: '0.75rem 0.9rem', fontSize: '1.15rem', lineHeight: 1.45, fontWeight: 600, color: '#fef3c7', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.5)', borderRadius: 10, whiteSpace: 'pre-wrap' }}>📝 {r.notes}</p>}
+          {r.notes && <p style={{ margin: '0.25rem 0', padding: '0.75rem 0.9rem', fontSize: '1.15rem', lineHeight: 1.45, fontWeight: 600, color: '#fef3c7', background: 'rgba(245,158,11,0.15)', border: '1px solid rgba(245,158,11,0.5)', borderRadius: 10, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>📝 <TextoConEnlaces texto={r.notes} /></p>}
           {r.extras && r.extras.filter(e => e.name !== '__hide_tolls__').length > 0 && (
             <div>
               <p style={{ margin: '0 0 0.25rem', fontWeight: 600 }}>Extras:</p>
