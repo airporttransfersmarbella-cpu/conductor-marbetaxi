@@ -59,6 +59,7 @@ body {
 }
 
 .badge-pending  { background: #1e3a2e; color: #4ade80; }
+.badge-unassigned { background: #4a1d1d; color: #f87171; }
 .badge-assigned { background: #1e2a4a; color: #60a5fa; }
 .badge-done     { background: #2a2a2a; color: #9ca3af; }
 .badge-paid     { background: #2a1a3a; color: #c084fc; }
