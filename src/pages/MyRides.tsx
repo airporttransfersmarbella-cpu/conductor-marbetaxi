@@ -70,14 +70,86 @@ const FLIGHT_LOOK: Record<string, { label: string; bg: string; fg: string }> = {
   programado: { label: 'Programado', bg: '#1f1f3a', fg: '#c7d2fe' },
 };
 
-function flightradarUrl(flight: string) {
-  return `https://www.flightradar24.com/data/flights/${flight.replace(/\s+/g, '').toLowerCase()}`;
+interface FlightDetalle extends FlightLive {
+  arr_scheduled: string | null; dep_scheduled?: string | null; dep_iata: string | null;
+  number?: string | null; airline?: string | null; dep_city?: string | null; arr_city?: string | null;
+  dep_terminal?: string | null; arr_terminal?: string | null;
+}
+
+const madridDia = (d: Date | string) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+
+// Flightradar24 solo encuentra el vuelo por el código comercial (U2 1847), no por el de control aéreo (EJU1847),
+// y solo merece la pena con el avión en el aire: por eso el enlace sale únicamente con el vuelo en vuelo.
+function flightradarUrl(numero: string) {
+  return `https://www.flightradar24.com/data/flights/${numero.replace(/\s+/g, '').toLowerCase()}`;
+}
+
+function FilaVuelo({ etiqueta, valor }: { etiqueta: string; valor: ReactNode }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '0.35rem 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+      <span style={{ color: '#9ca3af' }}>{etiqueta}</span>
+      <span style={{ color: '#f3f4f6', fontWeight: 600, textAlign: 'right' }}>{valor}</span>
+    </div>
+  );
+}
+
+function VentanaVuelo({ flight, pickup, onClose }: { flight: string; pickup: string; onClose: () => void }) {
+  const [info, setInfo] = useState<FlightDetalle | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let stop = false;
+    supabase.functions.invoke('flight-live', { body: { flight, date: madridDia(pickup) } }).then(({ data, error: err }) => {
+      if (stop) return;
+      if (err || !data || data.error) setError(data?.error || 'No se ha podido consultar el vuelo.');
+      else setInfo(data);
+    });
+    return () => { stop = true; };
+  }, [flight, pickup]);
+
+  const look = info && FLIGHT_LOOK[info.status];
+  const hora = (real?: string | null, prevista?: string | null) =>
+    real && prevista && real !== prevista ? <><s style={{ color: '#6b7280', fontWeight: 400 }}>{prevista}</s> {real}</> : real || prevista || '—';
+
+  return (
+    <div onClick={e => { e.stopPropagation(); onClose(); }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={e => e.stopPropagation()}
+        style={{ width: '100%', maxWidth: 480, background: '#1a1a2e', borderRadius: '16px 16px 0 0', padding: '1.1rem 1.1rem 1.6rem', fontSize: '0.95rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <strong style={{ fontSize: '1.15rem', color: '#f3f4f6' }}>✈ {info?.number || flight}</strong>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#9ca3af', fontSize: '1.4rem', cursor: 'pointer' }}>×</button>
+        </div>
+        {!info && !error && <p style={{ color: '#9ca3af' }}>Consultando el vuelo…</p>}
+        {error && <p style={{ color: '#f87171' }}>{error}</p>}
+        {info && info.status === 'desconocido' && <p style={{ color: '#fbbf24' }}>No se encuentra el vuelo {flight} ese día. Revisa el número con la oficina.</p>}
+        {info && info.status !== 'desconocido' && (
+          <>
+            {info.airline && <FilaVuelo etiqueta="Aerolínea" valor={info.airline} />}
+            <FilaVuelo etiqueta="Estado" valor={look ? <span style={{ color: look.fg }}>{look.label}{info.delay_min && info.delay_min > 0 ? ` (+${info.delay_min} min)` : ''}</span> : info.status} />
+            <FilaVuelo etiqueta="Origen" valor={`${info.dep_city || ''} ${info.dep_iata ? `(${info.dep_iata})` : ''}`.trim() || '—'} />
+            <FilaVuelo etiqueta="Salida" valor={hora(info.dep_time, info.dep_scheduled)} />
+            <FilaVuelo etiqueta="Destino" valor={`${info.arr_city || ''} ${info.arr_iata ? `(${info.arr_iata})` : ''}`.trim() || '—'} />
+            <FilaVuelo etiqueta={info.status === 'aterrizado' ? 'Aterrizó' : 'Llegada'} valor={hora(info.arr_time, info.arr_scheduled)} />
+            {info.arr_terminal && <FilaVuelo etiqueta="Terminal de llegada" valor={info.arr_terminal} />}
+            {info.status === 'en_vuelo' && info.number && (
+              <a href={flightradarUrl(info.number)} target="_blank" rel="noopener noreferrer"
+                style={{ display: 'block', marginTop: '1rem', padding: '0.75rem', borderRadius: 10, background: '#052e16', color: '#4ade80', textAlign: 'center', fontWeight: 700, textDecoration: 'none' }}>
+                Ver en directo en Flightradar24
+              </a>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
 
 // Estado del vuelo solo el día del servicio, desde 4 h antes de la recogida; se repite cada 10 min hasta que aterriza.
 function FlightStatus({ flight, pickup }: { flight: string; pickup: string }) {
   const [info, setInfo] = useState<FlightLive | null>(null);
-  const madrid = (d: Date | string) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  const [abierta, setAbierta] = useState(false);
+  const madrid = madridDia;
   const active = madrid(pickup) === madrid(new Date()) && Date.now() >= new Date(pickup).getTime() - 4 * 3600000;
 
   useEffect(() => {
@@ -98,16 +170,18 @@ function FlightStatus({ flight, pickup }: { flight: string; pickup: string }) {
   const look = info && FLIGHT_LOOK[info.status];
   const time = info && (info.status === 'aterrizado' ? info.arr_time : info.arr_iata === 'AGP' ? info.arr_time && `llega ${info.arr_time}` : info.dep_time && `sale ${info.dep_time}`);
   return (
-    <a href={flightradarUrl(flight)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
-      title="Ver el vuelo en directo en Flightradar24"
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', color: look ? look.fg : '#93c5fd', fontWeight: 600 }}>
-      ✈ {flight}
-      {look && (
-        <span style={{ padding: '0.1rem 0.5rem', borderRadius: 999, background: look.bg, color: look.fg, fontSize: '0.75rem' }}>
-          {look.label}{time ? ` · ${time}` : ''}
-        </span>
-      )}
-    </a>
+    <>
+      <button onClick={e => { e.stopPropagation(); setAbierta(true); }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: look ? look.fg : '#93c5fd', fontWeight: 600 }}>
+        ✈ {flight}
+        {look && (
+          <span style={{ padding: '0.1rem 0.5rem', borderRadius: 999, background: look.bg, color: look.fg, fontSize: '0.75rem' }}>
+            {look.label}{time ? ` · ${time}` : ''}
+          </span>
+        )}
+      </button>
+      {abierta && <VentanaVuelo flight={flight} pickup={pickup} onClose={() => setAbierta(false)} />}
+    </>
   );
 }
 
