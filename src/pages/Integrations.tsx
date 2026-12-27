@@ -95,7 +95,7 @@ export default function Integrations({ driver }: { driver: DriverCtx }) {
   }
 
   async function signOut() {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
   }
 
   return (
