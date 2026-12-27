@@ -14,6 +14,9 @@ interface Reservation {
   notes: string | null;
   extras: { name: string; price: number; quantity?: number }[] | null;
   organization_name?: string;
+  price_total?: number | null;
+  payment_method?: string | null;
+  company_commission?: number | null;
 }
 
 function fmtDate(iso: string) {
@@ -136,6 +139,25 @@ export default function JobBoard({ driver }: { driver: DriverCtx }) {
                     <span style={{ color: '#9ca3af' }}>Pasajeros</span>
                     <span>{r.pax} pax</span>
                   </div>
+
+                  {r.price_total != null && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                        <span style={{ color: '#9ca3af' }}>{r.payment_method === 'PAO' ? 'Precio (ya pagado)' : 'Precio (cobrar en destino)'}</span>
+                        <span>{Number(r.price_total).toFixed(2)} €</span>
+                      </div>
+                      {Number(r.company_commission || 0) !== 0 && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                          <span style={{ color: '#9ca3af' }}>Comisión empresa</span>
+                          <span style={{ color: '#f59e0b', fontWeight: 600 }}>{Number(r.company_commission).toFixed(2)} €</span>
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
+                        <span style={{ color: '#9ca3af' }}>Tu importe</span>
+                        <span style={{ color: '#4ade80', fontWeight: 700 }}>{(Number(r.price_total) - Number(r.company_commission || 0)).toFixed(2)} €</span>
+                      </div>
+                    </>
+                  )}
 
                   {r.extras && r.extras.filter(e => e.name !== '__hide_tolls__').length > 0 && (
                     <div style={{ fontSize: '0.82rem' }}>
