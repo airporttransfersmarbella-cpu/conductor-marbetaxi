@@ -111,6 +111,13 @@ function VentanaVuelo({ flight, pickup, onClose }: { flight: string; pickup: str
   const look = info && FLIGHT_LOOK[info.status];
   const hora = (real?: string | null, prevista?: string | null) =>
     real && prevista && real !== prevista ? <><s style={{ color: '#6b7280', fontWeight: 400 }}>{prevista}</s> {real}</> : real || prevista || '—';
+  const retraso = info?.delay_min ?? 0;
+  const aviso = !info ? null
+    : info.status === 'cancelado' ? { texto: '⛔ VUELO CANCELADO', bg: '#7f1d1d', fg: '#fecaca' }
+    : info.status === 'desviado' ? { texto: '⚠️ VUELO DESVIADO: no llega a la hora prevista, llama a la oficina', bg: '#7f1d1d', fg: '#fecaca' }
+    : retraso >= 15 ? { texto: `⏱ RETRASO DE ${retraso >= 60 ? `${Math.floor(retraso / 60)} h ${retraso % 60} min` : `${retraso} min`}`, bg: '#78350f', fg: '#fde68a' }
+    : retraso <= -15 ? { texto: `⏩ LLEGA ${-retraso} MIN ANTES DE LO PREVISTO`, bg: '#14532d', fg: '#bbf7d0' }
+    : null;
 
   // En document.body: dentro de la tarjeta la ventana quedaba más alta que la pantalla y se cortaba la llegada.
   return createPortal(
@@ -127,13 +134,26 @@ function VentanaVuelo({ flight, pickup, onClose }: { flight: string; pickup: str
         {info && info.status === 'desconocido' && <p style={{ color: '#fbbf24' }}>No se encuentra el vuelo {flight} ese día. Revisa el número con la oficina.</p>}
         {info && info.status !== 'desconocido' && (
           <>
+            {aviso && (
+              <div style={{ marginBottom: '0.75rem', padding: '0.7rem 0.85rem', borderRadius: 10, background: aviso.bg, color: aviso.fg, fontWeight: 800, fontSize: '1.05rem', textAlign: 'center' }}>
+                {aviso.texto}
+              </div>
+            )}
+            <div style={{ textAlign: 'center', padding: '0.85rem', marginBottom: '0.75rem', borderRadius: 12, background: 'rgba(255,255,255,0.05)', border: `1px solid ${look ? look.fg : '#2d2d45'}` }}>
+              <div style={{ color: '#9ca3af', fontSize: '0.9rem', fontWeight: 600 }}>
+                {info.status === 'aterrizado' ? 'Aterrizó en' : 'Llegada a'} {info.arr_city || info.arr_iata || '—'}{info.arr_terminal ? ` · Terminal ${info.arr_terminal}` : ''}
+              </div>
+              <div style={{ fontSize: '2.6rem', fontWeight: 800, lineHeight: 1.1, color: look ? look.fg : '#f3f4f6' }}>
+                {info.status === 'cancelado' ? '—' : info.arr_time || info.arr_scheduled || '—'}
+              </div>
+              {info.arr_scheduled && info.arr_time && info.arr_time !== info.arr_scheduled && info.status !== 'cancelado' && (
+                <div style={{ color: '#9ca3af', fontSize: '0.9rem' }}>Prevista: <s>{info.arr_scheduled}</s></div>
+              )}
+              {look && <div style={{ marginTop: 4, color: look.fg, fontWeight: 700 }}>{look.label}</div>}
+            </div>
             {info.airline && <FilaVuelo etiqueta="Aerolínea" valor={info.airline} />}
-            <FilaVuelo etiqueta="Estado" valor={look ? <span style={{ color: look.fg }}>{look.label}{info.delay_min && info.delay_min > 0 ? ` (+${info.delay_min} min)` : ''}</span> : info.status} />
             <FilaVuelo etiqueta="Origen" valor={`${info.dep_city || ''} ${info.dep_iata ? `(${info.dep_iata})` : ''}`.trim() || '—'} />
             <FilaVuelo etiqueta="Salida" valor={hora(info.dep_time, info.dep_scheduled)} />
-            <FilaVuelo etiqueta="Destino" valor={`${info.arr_city || ''} ${info.arr_iata ? `(${info.arr_iata})` : ''}`.trim() || '—'} />
-            <FilaVuelo etiqueta={info.status === 'aterrizado' ? 'Aterrizó' : 'Llegada'} valor={hora(info.arr_time, info.arr_scheduled)} />
-            {info.arr_terminal && <FilaVuelo etiqueta="Terminal de llegada" valor={info.arr_terminal} />}
             {info.status === 'en_vuelo' && info.number && (
               <a href={flightradarUrl(info.number)} target="_blank" rel="noopener noreferrer"
                 style={{ display: 'block', marginTop: '1rem', padding: '0.75rem', borderRadius: 10, background: '#052e16', color: '#4ade80', textAlign: 'center', fontWeight: 700, textDecoration: 'none' }}>
