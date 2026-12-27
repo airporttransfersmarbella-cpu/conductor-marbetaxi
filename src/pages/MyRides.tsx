@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { MapPin, Clock, Users, Car, Phone, RefreshCw, ChevronDown, ChevronUp, UserCheck, Presentation, MessageCircle, Share2, Send, Mail, Copy, FileText } from 'lucide-react';
 import NameBoard from '../components/NameBoard';
@@ -111,11 +112,12 @@ function VentanaVuelo({ flight, pickup, onClose }: { flight: string; pickup: str
   const hora = (real?: string | null, prevista?: string | null) =>
     real && prevista && real !== prevista ? <><s style={{ color: '#6b7280', fontWeight: 400 }}>{prevista}</s> {real}</> : real || prevista || '—';
 
-  return (
+  // En document.body: dentro de la tarjeta la ventana quedaba más alta que la pantalla y se cortaba la llegada.
+  return createPortal(
     <div onClick={e => { e.stopPropagation(); onClose(); }}
       style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: 480, background: '#1a1a2e', borderRadius: '16px 16px 0 0', padding: '1.1rem 1.1rem 1.6rem', fontSize: '0.95rem' }}>
+        style={{ width: '100%', maxWidth: 480, maxHeight: '85dvh', overflowY: 'auto', background: '#1a1a2e', borderRadius: '16px 16px 0 0', padding: '1.1rem 1.1rem calc(1.6rem + env(safe-area-inset-bottom))', fontSize: '0.95rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
           <strong style={{ fontSize: '1.15rem', color: '#f3f4f6' }}>✈ {info?.number || flight}</strong>
           <button onClick={onClose} style={{ background: 'none', border: 'none', color: '#9ca3af', fontSize: '1.4rem', cursor: 'pointer' }}>×</button>
@@ -141,7 +143,8 @@ function VentanaVuelo({ flight, pickup, onClose }: { flight: string; pickup: str
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
