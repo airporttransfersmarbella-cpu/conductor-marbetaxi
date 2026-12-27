@@ -66,7 +66,7 @@ export default function App() {
   if (driverError) return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100dvh', padding: '2rem', gap: '1rem', textAlign: 'center' }}>
       <p style={{ color: '#f87171', maxWidth: 300 }}>{driverError}</p>
-      <button className="btn-ghost" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
+      <button className="btn-ghost" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Cerrar sesión</button>
     </div>
   );
   // La ficha se vincula antes de la verificación: un conductor sin empresa propia queda exento de ella.
