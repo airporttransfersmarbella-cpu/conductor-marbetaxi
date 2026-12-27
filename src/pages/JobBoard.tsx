@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { MapPin, Clock, Users, Car, RefreshCw, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import type { DriverCtx } from '../App';
+import TextoConEnlaces from '../components/TextoConEnlaces';
 
 interface Reservation {
   id: string;
@@ -147,7 +148,7 @@ export default function JobBoard({ driver }: { driver: DriverCtx }) {
 
                   {r.notes && (
                     <div style={{ fontSize: '0.8rem', color: '#9ca3af', fontStyle: 'italic', padding: '0.5rem', background: 'rgba(255,255,255,0.04)', borderRadius: 8 }}>
-                      📝 {r.notes}
+                      📝 <TextoConEnlaces texto={r.notes} />
                     </div>
                   )}
 
