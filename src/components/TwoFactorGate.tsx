@@ -126,7 +126,7 @@ export default function TwoFactorGate({ children }: { children: ReactNode }) {
         <button style={{ ...link, marginTop: '1rem' }} onClick={lost} disabled={busy}>He perdido este teléfono</button>
       ))}
 
-      <button className="btn-ghost" style={{ marginTop: '2rem' }} onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>
+      <button className="btn-ghost" style={{ marginTop: '2rem' }} onClick={() => supabase.auth.signOut({ scope: 'local' })}>Cerrar sesión</button>
     </div>
   );
 }
