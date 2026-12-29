@@ -237,7 +237,6 @@ function shareText(a: Assignment) {
     '',
     '🏁 *DESTINO*',
     place(r.dropoff_location),
-    ...(r.return_datetime ? ['', '↩️ *VUELTA*', cap(fmtDate(r.return_datetime))] : []),
     '',
     '👤 *PASAJERO*',
     r.guest_name,
