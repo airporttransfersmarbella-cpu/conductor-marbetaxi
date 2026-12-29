@@ -249,9 +249,9 @@ function shareText(a: Assignment) {
     '',
     '💶 *PAGO*',
     paid ? '⚠️ *YA PAGADO · NO COBRAR AL CLIENTE*' : `💰 *Cobrar al cliente: ${eur(price)}*`,
-    `• Precio del servicio: ${eur(price)}`,
-    commission !== 0 && `• Comisión empresa: ${eur(commission)}`,
-    mine > 0 && `• *Importe conductor: ${eur(mine)}*`,
+    ...(paid
+      ? [`• *Paga ${(a.company_name || 'la empresa').toUpperCase()}: ${eur(mine)}*`]
+      : [commission !== 0 && `• Comisión empresa: ${eur(commission)}`, mine > 0 && `• *Importe conductor: ${eur(mine)}*`]),
   ].filter((l): l is string => typeof l === 'string').join('\n');
 }
 
